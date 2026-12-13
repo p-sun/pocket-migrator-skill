@@ -7,7 +7,7 @@ description: Migrate a local web app (HTML/JS/TS page, canvas or three.js/WebGL 
 
 **The goal:** the app runs as a Pocket gizmo and behaves exactly like the original, or new code (a module, an engine) works inside an existing gizmo exactly as it did when you tested it (see "Adding code to an existing gizmo"). A Pocket agent builds it, from code you prepared and tested locally.
 
-**Exact code, carried in as text.** Pasted code gets retyped with small errors, but an edit leaves the rest of the gizmo's file exactly as it was (`pocket-platform.md` §5). So the code goes in as text inside a checker, the *carrier*, which checks itself when the gizmo starts. The user pastes its report back into Pocket, which copies any sections it names again from the file. On PASS, Pocket deletes the carrier's own lines, leaving ordinary TypeScript, and builds the rest. From then on the standard is identical behaviour, not identical bytes: the gizmo owns the code and may refactor it, and the integrity values show it still behaves like the original. Never hide code in base64 or images.
+**Exact code, carried in as text.** Pasted code gets retyped with small errors, but an edit leaves the rest of the gizmo's file exactly as it was (`pocket-platform.md` §5). So the code goes in as text inside a checker, the *carrier*, which checks itself when the gizmo starts. The user pastes its report back into Pocket, which copies any sections it names again from the file. On PASS, Pocket deletes the carrier's own lines, leaving ordinary TypeScript, and builds the rest. From then on the standard is identical behaviour, not identical bytes: the integrity values confirm it, and then the gizmo owns the code and may refactor it. Never hide code in base64 or images.
 
 ## Working with the user and Pocket
 
@@ -114,4 +114,4 @@ The same steps, for one TypeScript module going into a gizmo that keeps the rest
 
 ## Handover
 
-When the user confirms it works, the code is the Pocket agent's. Record what you learned about Pocket in `pocket-platform.md`, as facts and what to do about them, not how you found out. Fix this skill where a step was wrong.
+When the integrity values pass and the user confirms it works, Pocket removes whatever was added only for checking (a self-test button, for example), and the code is the Pocket agent's. Record what you learned about Pocket in `pocket-platform.md`, as facts and what to do about them, not how you found out. Fix this skill where a step was wrong.
