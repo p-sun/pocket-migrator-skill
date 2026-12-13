@@ -1,13 +1,13 @@
 ---
 name: pocket-migrator
-description: Migrate a local web app (HTML/JS/TS page, canvas or three.js/WebGL game, interactive tool) into a Meta Pocket gizmo with identical behaviour, by preparing the code locally and writing the prompts a Pocket agent builds it from. Use this whenever the user mentions Pocket, gizmos, or porting, moving or getting an app running in Pocket, or asks what Pocket supports or how to prompt a Pocket agent, even if they never say "migrate".
+description: Migrate a local web app (HTML/JS/TS page, canvas or three.js/WebGL game, interactive tool) into a Meta Pocket gizmo with identical behaviour, or add or replace code (a module, an engine) in an existing gizmo, by preparing the code locally, carrying it in exactly, and writing the prompts a Pocket agent builds from. Use this whenever the user mentions Pocket, gizmos, or porting, moving or getting an app running in Pocket, or asks what Pocket supports or how to prompt a Pocket agent, even if they never say "migrate".
 ---
 
 # Migrating a local app to a Pocket gizmo
 
-**The goal:** the app runs as a Pocket gizmo and behaves exactly like the original. A Pocket agent builds it, from code you prepared and tested locally.
+**The goal:** the app runs as a Pocket gizmo and behaves exactly like the original, or new code (a module, an engine) works inside an existing gizmo exactly as it did when you tested it (see "Adding code to an existing gizmo"). A Pocket agent builds it, from code you prepared and tested locally.
 
-**Identical behaviour, not identical bytes.** Pocket's code writer retypes every file it's given, so a large file never arrives byte for byte, and demanding a byte-exact copy makes it give up instead of migrating. Prepare the code so it already handles Pocket's gotchas, ask Pocket to adapt it with as few changes as it can, and judge the result by behaviour checks the user reads on screen.
+**Exact code, carried in as text.** Pasted code gets retyped with small errors, but an edit leaves the rest of the gizmo's file exactly as it was (`pocket-platform.md` §5). So the code goes in as text inside a checker, the *carrier*, which checks itself when the gizmo starts. The user pastes its report back into Pocket, which copies any sections it names again from the file. On PASS, Pocket deletes the carrier's own lines, leaving ordinary TypeScript that the gizmo owns and can refactor, and builds the rest. Never hide code in base64 or images.
 
 ## Working with the user and Pocket
 
@@ -22,7 +22,10 @@ When the user has to act, say what you did in a few sentences, then end with thi
 > 1. Make a new Gizmo in Pocket.
 > 2. Paste in: `<prompt file>`, then `<code file>`, in the same message
 > 3. Add these pictures: `<files>`
-> 4. When it's done, copy the report and paste it here.
+> 4. Each time Pocket asks, open the gizmo, tap **Copy report**, and paste it into Pocket.
+> 5. When Pocket says it's built, copy its report and paste it here.
+
+For a gizmo that already exists, step 1 is "Open the gizmo in Pocket". A message to fix something (S5) has no steps 3 and 4.
 
 **Pocket facts.** Read `references/pocket-platform.md` first. It's the only version-pinned part of this skill. When Pocket tells you something that contradicts it or adds to it, correct it there.
 
@@ -32,12 +35,17 @@ When the user has to act, say what you did in a few sentences, then end with thi
 sequenceDiagram
   participant Claude
   participant Pocket
+  participant Gizmo
   Note over Claude: Step S1. Get the app running, in one TS file
   Claude->>Pocket: Step S2. Can you do A, B and C?
   Pocket-->>Claude: Step S3. A and B, yes. C, no, but D works.
   loop until it works
-    Note over Claude: Migrate to Pocket!
-    Claude->>Pocket: Step S4. Please build this. Here's the code and images.
+    Claude->>Pocket: Step S4. The prompt, the carrier and the pictures
+    loop until the carry check passes
+      Pocket->>Gizmo: Copies the carrier in
+      Gizmo-->>Pocket: The check's report (the user copies it over)
+    end
+    Note over Pocket: PASS: unwraps the code and builds the rest
     Pocket-->>Claude: Step S5. Done. Here's what I changed.
   end
   Note over Claude,Pocket: The user says it works
@@ -45,15 +53,13 @@ sequenceDiagram
 
 ## Step S1. A local app, in a single TypeScript file
 
-Get the app running locally. Then put it into one TypeScript file, because Pocket builds from exactly one, pasted into chat. Keep it readable source, not a minified bundle.
+Get the app running locally, then put it into one readable TypeScript file (`pocket-platform.md` §1), not a minified bundle: the gizmo will own and refactor it.
 
-**Pick integrity checks the user can read on screen:** values that only come out right if the app behaves like the original, such as a seeded simulation's exact counts at the start and after one fixed action (a tap that grows, tilts or scores). Cover the core logic and the main interactions. Pocket's copy of a large file will differ in places (`pocket-platform.md` §5), and a difference that changes behaviour without breaking anything shows up nowhere else.
+**Pick integrity checks the user can read on screen:** values that only come out right if the app behaves like the original, such as a seeded simulation's exact counts at the start and after one fixed action (a tap that grows, tilts or scores). Cover the core logic and the main interactions. Carrying makes the copy exact, but Pocket still makes its own changes and may not list them (§5), and a change that alters behaviour without breaking anything shows up nowhere else.
 
 ## Step S2. Ask Pocket what it supports, only when something is new
 
-List what the code actually uses: packages and subpaths, browser APIs, assets, and kinds of input. Compare that with `pocket-platform.md`.
-
-**Usually, skip S2 and S3 and go straight to S4.** Test only what `pocket-platform.md` doesn't cover at all: a package Pocket hasn't had before, or a browser API or kind of input that isn't listed. A package version different from the one recorded is no reason to test: Pocket fixes version issues during the migration, and its report says what it changed.
+**Usually, skip S2 and S3 and go straight to S4.** Compare what the code uses (packages and subpaths, browser APIs, assets, kinds of input) with `pocket-platform.md`. Test only what `pocket-platform.md` doesn't cover at all: a package Pocket hasn't had before, or a browser API or kind of input that isn't listed. A package version different from the one recorded is no reason to test: Pocket fixes version issues during the migration, and its report says what it changed.
 
 When something is new, write a prompt asking Pocket for a test gizmo that:
 - tests only what's new, and lists what's already known instead of testing it
@@ -72,7 +78,7 @@ When something is new, write a prompt asking Pocket for a test gizmo that:
 - Before acting on a FAIL, make sure it isn't the test's own bug: reproduce it locally at Pocket's versions.
 - Update `pocket-platform.md`, adding everything a person confirmed to its "Confirmed by a person" list.
 
-## Step S4. Prepare the code, then write the migrator prompt
+## Step S4. Prepare the code, the carrier and the prompt
 
 Make here every change that still runs locally, so you can test it. Leave to the prompt only what works inside Pocket alone: the Component, the asset ids, and `gizmoRuntime`.
 
@@ -89,14 +95,22 @@ Make here every change that still runs locally, so you can test it. Leave to the
 - **Nothing else changes.** The logic stays as it is unless Pocket forces a change, and the file holds the app and its adapter only: no test harness, report UI or markers.
 - **Verify the file you'll hand over,** at Pocket's versions and viewport (440×629): the integrity values, a clean console, an empty warnings list, mount → unmount → mount, and every fixed control's position against the original page.
 
-**The migrator prompt** is short and plain, like a person asking for a migration: the goal, what the file already provides, what the Component still needs (the `mount` call, the asset ids, a failure button for the warnings list, any tweaks or `gizmoRuntime` replacements), "keep the code as it is, including odd-looking lines, and report every change", and where on screen to read the integrity values. Write it in the shape and at the length of `references/example-migrator-prompt.md`: longer, more prescriptive prompts failed.
+**The carrier.** `node scripts/carry.mjs <app.ts> <migration folder>/carry` writes `carry.ts`, however big the file, and `carry-unwrap.md`. Backticks and `${` travel as placeholders, which the unwrap text has Pocket replace back. When the gizmo starts, the carrier checks itself and shows a report with one **Copy report** button: PASS, or each section to copy again from the file, named by its first and last lines.
 
-Hand over the prompt and the code as separate files. The user pastes both into one message, prompt first, with the images attached; split messages lose parts.
+**The prompt** is one file, sent with the carrier and the pictures. It has two phases:
+- **First:** make the gizmo's code exactly the carrier pasted after the prompt, without changing or using the carried code; it holds the app as text so the copy can be checked. Then ask the user to open the gizmo, tap **Copy report**, and paste it back. A report that names sections means: copy those again from the file, and ask again. Don't tell Pocket how to copy.
+- **On a PASS report:** the text of `carry-unwrap.md`, then the migration, short and plain, like a person asking for one: the goal, what the file already provides, what the Component still needs (the `mount` call, the asset ids, a failure button for the warnings list, any tweaks or `gizmoRuntime` replacements), "keep the code as it is, including odd-looking lines, and report every change", and where on screen to read the integrity values. Write this phase in the shape and at the length of `references/example-migrator-prompt.md`: longer, more prescriptive prompts failed.
 
 ## Step S5. Triage
 
 - **Point Pocket at what you see.** Pocket fixes well when told exactly what's wrong: the screen, the console error, which integrity value differs and what it should be. It can't find silent differences on its own.
-- **Fix problems in your prepared code locally,** re-verify, and send the new file, rather than having Pocket patch its own copy.
+- **Fix problems in your prepared code locally,** re-verify, and send Pocket the exact replacement (the changed function or lines, with the lines around them), not a description of the fix. Edits are exact, so only the replacement is retyped.
+
+## Adding code to an existing gizmo
+
+The same steps, for one TypeScript module going into a gizmo that keeps the rest of its code:
+- **S1.** Ask Pocket, through the user, how the gizmo uses the code being replaced or extended: what it calls, passes in and expects back. That interface is the contract; everything behind it is yours to change. Test the module locally against a stand-in for the gizmo's side, and give it an exported `selfTest()` that returns the integrity values.
+- **S4.** Run `carry.mjs` with `--embed`: its check shows as a popup when the gizmo starts. The prompt's first phase says what the code is, and to add the carrier exactly as it is at the top level of the file where it belongs (such as right after the current sound engine code); nothing uses it yet. Its PASS phase is the text of `carry-unwrap.md`, then what the module replaces, what to remove, how to wire it in, "keep the unwrapped code exactly as it is", and a self-test button with its expected values.
 
 ## Handover
 

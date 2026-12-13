@@ -7,7 +7,7 @@ Facts about Pocket that you won't otherwise know, **pinned to Pocket v1.0**. Tre
 - **A React component, not a page.** A gizmo is a TypeScript module whose default export is `function Component()`, rendered in the Pocket app's mobile webview. It doesn't own `index.html`, and has no navigation or URL bar. Its markup is the JSX it returns.
 - **Mounted and unmounted as the user scrolls a feed**, possibly many times. Start-up code runs in a `useEffect`, and its cleanup must undo everything.
 - **One TypeScript source file.** Relative imports between files don't resolve.
-- **Code arrives by pasting it into chat,** and Pocket's code writer retypes it (§5), so a large file never arrives byte for byte. Ask Pocket to adapt the file, not copy it: a file of about 260 K characters migrates in one message that way, and fails when a byte-for-byte copy is demanded. An attached `.ts` reaches the agent as the same text as a paste. The chat box's limit is probably in tokens: 260 K characters of ordinary code paste fine, the same amount of number-heavy text doesn't.
+- **Code arrives by pasting it into chat,** and Pocket's code writer retypes it (§5). To get it in exactly, carry it as checked text (SKILL.md, S4). An attached `.ts` reaches the agent as the same text as a paste. The chat box's limit is probably in tokens: 260 K characters of ordinary code paste fine, the same amount of number-heavy text doesn't.
 - **Full screen, no scrolling:** `html,body{margin:0;overflow:hidden}` and `#app{position:fixed;inset:0}` (or the app's root).
 
 ## 2. gizmoRuntime API
@@ -100,7 +100,7 @@ Also:
 ### Storage, sound and other APIs
 
 - **Storage:** localStorage, about 5 MB.
-- **Sound synthesis:** Web Audio and Tone.js. Audio files play through `gizmoRuntime` (§2).
+- **Sound synthesis:** Web Audio and Tone.js (15.1.22 at the last migration). Audio files play through `gizmoRuntime` (§2).
 - **Also available:** the Page Visibility API (to pause work while hidden) and `crypto.getRandomValues`.
 
 ### Blocked
@@ -116,7 +116,9 @@ Also:
 
 - **The product lead** (the agent the user chats with) is an LLM with no shell, filesystem, execution, hashing or network. A paste reaches it as text. It sees a summary of earlier history and the latest gizmo code. It can't run or see the gizmo, and gets screenshots and console logs only when the user forwards them.
 - **The code writer** (behind the lead's `write_code` tool) is another LLM. It gets the lead's length-capped brief, optionally some earlier messages verbatim, and the attachments' asset URLs, and returns one whole React/TS file. It can't build, test, run or hash anything. A failed `write_code` can't be retried in the same session.
-- **Neither can check fidelity:** no hashing, exact line counts, reliable diff or running the gizmo. Asked for one of these, the lead may claim it did. The user can't see or export a gizmo's code either, so behaviour on screen is the only check.
+- **Neither can check fidelity:** no hashing, exact line counts, reliable diff or running the gizmo. Asked for one of these, the lead may claim it did. The user can't see or export a gizmo's code either. Only the running gizmo can check: its own code can hash text (the carrier) and show values on screen.
 - **Long prompts get paraphrased** through the capped brief: detailed instructions and pasted CSS or markup get lost or simplified, however the hand-over is described.
-- **How much it copies exactly:** about 128 K characters in one pass; at about 260 K it gives up and stubs the Component. Text added in later passes is retyped with small errors (about 1 per 800 lines), and a pass can silently drop its end. Asked to repair without being told where, it fixes most errors but "corrects" odd-looking lines, so say exactly what's wrong.
+- **An edit leaves the rest of the file exactly as it was.** Only the text an edit adds or changes is retyped (confirmed by the user).
+- **Carrying works:** a 64 K-character part carried into an existing gizmo, checked, unwrapped and wired in (confirmed by the user).
+- **How much it copies exactly:** about 128 K characters in one pass; at about 260 K it gives up and stubs the Component, though asked to *adapt* rather than copy, it migrates a 260 K file in one message. A paste split over several messages loses parts, so paste a file in one message. Pocket can go back to a file pasted in an earlier message and copy sections of it again (confirmed by the user). Text added in later passes is retyped with small errors (about 1 per 800 lines), and a pass can silently drop its end. Asked to repair without being told where, it fixes most errors but "corrects" odd-looking lines, so say exactly what's wrong.
 - **Its reply may not list its changes,** even when asked, so the integrity values are the real check.

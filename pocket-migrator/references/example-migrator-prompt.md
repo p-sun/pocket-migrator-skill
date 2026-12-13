@@ -1,6 +1,6 @@
 # Example migrator prompt
 
-A migrator prompt that worked, for a three.js game in one 262 K-character TypeScript file. Write each new prompt in this shape and at this length, with the app's own details.
+A migrator prompt that worked, for a three.js game in one 262 K-character TypeScript file. Write each new prompt in this shape and at this length, with the app's own details. It predates carrying: it is now the prompt's PASS phase, after the text of `carry-unwrap.md`, and "the TypeScript file pasted after this prompt" becomes "the unwrapped code".
 
 ---
 
