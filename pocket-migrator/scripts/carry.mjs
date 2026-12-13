@@ -6,7 +6,7 @@
 // a checker gizmo (the "carrier"), checked line block by line block on screen, repaired where the
 // check names a block, and only then turned back into code by deleting the carrier's own lines.
 //
-//   node carry.mjs pack   <app.ts> <outDir> [--part-chars=128000] [--chunk-lines=100] [--embed=<id>]
+//   node carry.mjs pack   <app.ts> <outDir> [--part-chars=<n>] [--chunk-lines=100] [--embed=<id>]
 //                         [--about="the new piano sound engine"] [--place="right after the current piano engine code"]
 //   node carry.mjs repair <app.ts> <chunk> [<chunk> ...]   (same --part-chars / --chunk-lines / --embed)
 //
@@ -16,10 +16,10 @@
 // button that shows carryReport_<id>().
 //
 // pack writes:
-//   carry-1.ts            the carrier, holding part 1           (message 1, after carry-prompt-1.md)
-//   carry-<k>.ts          part k, to append at the end          (message k, after carry-prompt-k.md)
-//   carry-prompt-<k>.md   the short prompt for each message
-//   carry-unwrap.md       the opening paragraph of the migrator prompt, sent after PASS
+//   carry.ts, carry-prompt.md   the carrier and its short prompt: one message, however big the file
+//   carry-unwrap.md             the opening text of the next prompt, sent after PASS
+// Only if Pocket stubs or cuts off a huge carrier, --part-chars=<n> splits it into messages of at
+// most n characters: carry-<k>.ts with carry-prompt-<k>.md, each part added after the previous one.
 //   carry.json            expected hashes and line ranges
 // repair prints a ready-to-paste fix for each chunk the carrier reports as different.
 
@@ -33,7 +33,7 @@ const opt = (name, def) => {
 };
 const pos = args.filter((x) => !x.startsWith("--"));
 const [cmd, file] = pos;
-const PART_CHARS = opt("part-chars", 128000); // per message
+const PART_CHARS = opt("part-chars", Infinity); // per message; by default one file, however big
 const CHUNK_LINES = opt("chunk-lines", 100);
 const EMBED = (args.find((x) => x.startsWith("--embed=")) || "").slice(8);
 if (EMBED && !/^[a-z][a-z0-9]*$/.test(EMBED)) { console.error("--embed needs a lowercase id like piano"); process.exit(2); }
@@ -81,9 +81,8 @@ for (let i = 0; i < lines.length; i += CHUNK_LINES) {
 const name = basename(file);
 const total = fnv(text);
 
-// Parts made of whole chunks, so a repair never crosses a part's own lines. Each message, the
-// carrier's header included in message 1, stays within PART_CHARS characters: about what Pocket
-// copies exactly in one pass (pocket-platform.md section 5).
+// One part by default. With --part-chars, parts made of whole chunks (so a repair never crosses a
+// part's own lines), each message, the header included in message 1, within PART_CHARS characters.
 const parts = [];
 const headerBudget = carrierHeader().length + 100; // the part count's digits, opener and closer
 {
@@ -250,9 +249,11 @@ if (cmd === "pack") {
   const out = pos[2];
   if (!out) { console.error("pack needs an output folder"); process.exit(2); }
   mkdirSync(out, { recursive: true });
-  writeFileSync(join(out, "carry-1.ts"), header + partBlock(1));
+  const one = parts.length === 1;
+  const codeFile = (k) => (one ? "carry.ts" : "carry-" + k + ".ts"), promptFile = (k) => (one ? "carry-prompt.md" : "carry-prompt-" + k + ".md");
+  writeFileSync(join(out, codeFile(1)), header + partBlock(1));
   const partNote = parts.length > 1 ? ", in " + parts.length + " parts; this is part 1" : "";
-  writeFileSync(join(out, "carry-prompt-1.md"), EMBED
+  writeFileSync(join(out, promptFile(1)), EMBED
     ? `Please add the text pasted after this message to the gizmo's code, ${PLACE}, at the top level of the file (not inside a function or component), exactly as it is. It's ${ABOUT ? ABOUT + ", " : ""}${name} (${lines.length} lines${partNote}), carried as text so the copy can be checked before the code is used. Its odd-looking parts are on purpose, and nothing uses it yet.
 
 It adds its own temporary "Carry check" button in the bottom-left corner. Change nothing else: the gizmo should work exactly as before.
@@ -260,8 +261,8 @@ It adds its own temporary "Carry check" button in the bottom-left corner. Change
     : `Please make the gizmo's code exactly the file pasted after this message, with nothing added or changed. It's a checker: it carries the code of ${ABOUT ? ABOUT + ", " : ""}${name}, as text (${lines.length} lines${partNote}) and shows on screen whether every line arrived exactly. Its odd-looking parts are on purpose.
 `);
   for (let k = 2; k <= parts.length; k++) {
-    writeFileSync(join(out, "carry-" + k + ".ts"), partBlock(k));
-    writeFileSync(join(out, "carry-prompt-" + k + ".md"),
+    writeFileSync(join(out, codeFile(k)), partBlock(k));
+    writeFileSync(join(out, promptFile(k)),
 `Please add the text pasted after this message right after the line that closes part ${k - 1} of the carried ${name} (the line with just a backtick and a semicolon after ${CARRIED}[${k - 1}]), exactly as it is. Change nothing else. It's part ${k} of ${parts.length}${ABOUT ? " of " + ABOUT : ""}.
 `);
   }
@@ -299,8 +300,8 @@ Change nothing else. What's left is the app's TypeScript file, exactly as it sho
   writeFileSync(join(out, "carry.json"), JSON.stringify({ name, lines: lines.length, total, chunkLines: CHUNK_LINES, partChars: PART_CHARS,
     parts: parts.map((p, i) => ({ part: i + 1, lines: p.length, chars: p.join("\n").length + 1, firstFileLine: partStart[i].fileLine })), chunks }, null, 1));
   console.log(`${name}: ${lines.length} lines, ${text.length} chars -> ${parts.length} part(s), ${chunks.length} chunks, total ${total}`);
-  parts.forEach((p, i) => console.log(`  message ${i + 1}: carry-prompt-${i + 1}.md + carry-${i + 1}.ts (${(i === 0 ? header.length : 0) + partBlock(i + 1).length} chars)`));
-  console.log("  after PASS: start the migrator prompt with carry-unwrap.md");
+  parts.forEach((p, i) => console.log(`  message ${i + 1}: ${promptFile(i + 1)} + ${codeFile(i + 1)} (${(i === 0 ? header.length : 0) + partBlock(i + 1).length} chars)`));
+  console.log("  after PASS: the next prompt starts with the text of carry-unwrap.md");
 }
 
 if (cmd === "repair") {
