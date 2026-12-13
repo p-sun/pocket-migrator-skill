@@ -3,17 +3,18 @@
 //
 // Pocket's code writer retypes pasted code with small errors, but an edit leaves the rest of the
 // gizmo's file exactly as it was. So the code goes in as text inside a checker (the carrier). The
-// carrier says PASS, or which sections differ, in a report the user pastes back into Pocket so it
-// copies those sections again from the file it was given. After PASS, deleting the carrier's own
-// lines turns the text back into ordinary code.
+// carrier checks itself when the gizmo starts and shows a report with one Copy button, which the
+// user always pastes back into Pocket: PASS, or the sections to copy again from the file it was
+// given. After PASS, deleting the carrier's own lines (its check included) turns the text back into
+// ordinary code.
 //
 //   node carry.mjs <app.ts> <outDir> [--embed]
 //
 // Writes:
-//   carry.ts         the carrier. On its own it is a new gizmo whose screen shows the check. With
-//                    --embed it goes inside an existing gizmo's file and adds its own "Carry check"
-//                    button, so the gizmo keeps working while the text is checked.
-//   carry-unwrap.md  the exact lines to delete after PASS: the opening of the next prompt.
+//   carry.ts         the carrier. On its own it is a new gizmo whose screen is the check. With
+//                    --embed it goes inside an existing gizmo's file and shows the check as a popup
+//                    when the gizmo starts.
+//   carry-unwrap.md  the exact lines to delete after PASS, for the prompt's second phase.
 
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { basename, join } from "node:path";
@@ -61,8 +62,8 @@ const OPENER = "const CARRIED = String.raw`";
 const FIRST = `// CARRIER for ${name} (${lines.length} lines). Keep every line from here to the end of the carried text`;
 
 const checker = `${FIRST}
-// exactly as it is. It holds the code as text so the copy can be checked: ${EMBED ? 'its "Carry check" button' : "the screen"}
-// says PASS, or which sections to copy again.
+// exactly as it is. It holds the code as text so the copy can be checked: ${EMBED ? "a popup when the gizmo starts" : "the screen"}
+// shows PASS, or which sections to copy again.
 ${EMBED ? "" : 'import { createElement as h, useState } from "react";\n'}
 const CARRY_NAME = ${JSON.stringify(name)};
 const CARRY_LINES = ${lines.length};
@@ -89,7 +90,7 @@ function carryQuote(lines: string[], i: number): string {
 function carryReport(): string[] {
   const text = CARRIED.charAt(0) === "\\n" ? CARRIED.slice(1) : CARRIED;
   const total = carryHash(text);
-  if (total === CARRY_TOTAL) return ["PASS: all " + CARRY_LINES + " lines of " + CARRY_NAME + " arrived exactly."];
+  if (total === CARRY_TOTAL) return ["Carry check PASS: all " + CARRY_LINES + " lines of " + CARRY_NAME + " arrived exactly."];
   const lines = (text.charAt(text.length - 1) === "\\n" ? text.slice(0, -1) : text).split("\\n");
   // Find where each block starts, near where it should be, by its first three lines.
   const n = CARRY_BLOCKS.length, starts: number[] = [0], sure: boolean[] = [true];
@@ -122,7 +123,7 @@ function carryReport(): string[] {
     c = e;
   }
   if (!sections.length) sections.push("1. the whole carried text: only its line breaks at the start or end differ");
-  return ["FAIL: the carried " + CARRY_NAME + " differs from the file pasted earlier in " + sections.length +
+  return ["Carry check FAIL: the carried " + CARRY_NAME + " differs from the file pasted earlier in " + sections.length +
     " place(s). Please copy each of these again from that file, exactly as it is there, and change nothing else:"]
     .concat(sections, ["(Check: " + lines.length + " lines, expected " + CARRY_LINES + "; total " + total + ", expected " + CARRY_TOTAL + ".)"]);
 }
@@ -130,32 +131,27 @@ function carryReport(): string[] {
 
 const ui = EMBED
   ? `
-// A temporary "Carry check" button, outside the gizmo's own UI. Unwrapping removes it.
+// The check, as a popup when the gizmo starts, outside the gizmo's own UI. Unwrapping removes it.
 if (typeof document !== "undefined") {
   const carryShow = () => {
+    const text = carryReport().join("\\n"), ok = text.indexOf("Carry check PASS") === 0;
     const box = document.createElement("div");
     box.style.cssText = "position:fixed;inset:0;z-index:2147483647;overflow:auto;background:#fff;color:#111;padding:20px;font:15px/1.45 system-ui,sans-serif";
-    const text = carryReport().join("\\n");
+    const title = document.createElement("h1");
+    title.style.cssText = "font-size:20px;margin:0 0 12px;color:" + (ok ? "#14702c" : "#a3120b");
+    title.textContent = ok ? "Code carried exactly" : "Carry check";
     const pre = document.createElement("pre");
     pre.style.cssText = "white-space:pre-wrap;word-break:break-word;font:13px/1.45 ui-monospace,monospace;margin:0 0 16px";
     pre.textContent = text;
-    const copy = document.createElement("button"), close = document.createElement("button");
+    const copy = document.createElement("button");
     copy.textContent = "Copy report";
-    close.textContent = "Close";
-    for (const b of [copy, close]) b.style.cssText = "min-height:44px;padding:0 16px;margin-right:8px;font-size:16px";
-    copy.onclick = () => { navigator.clipboard.writeText(text).then(() => { copy.textContent = "Copied"; }, () => { copy.textContent = "Copy failed"; }); };
-    close.onclick = () => box.remove();
-    box.append(pre, copy, close);
+    copy.style.cssText = "min-height:44px;padding:0 16px;font-size:16px";
+    copy.onclick = () => { navigator.clipboard.writeText(text).then(() => { copy.textContent = "Copied: paste it into Pocket"; }, () => { copy.textContent = "Copy failed"; }); };
+    box.append(title, pre, copy);
     document.body.appendChild(box);
   };
-  const carryAdd = () => {
-    const b = document.createElement("button");
-    b.textContent = "Carry check";
-    b.style.cssText = "position:fixed;left:12px;bottom:12px;z-index:2147483646;min-height:44px;padding:0 14px;font:15px system-ui,sans-serif;border:1px solid #888;border-radius:10px;background:#fff;color:#111";
-    b.onclick = carryShow;
-    document.body.appendChild(b);
-  };
-  if (document.body) carryAdd(); else addEventListener("DOMContentLoaded", carryAdd);
+  // After this file has finished loading: the carried text is defined below this code.
+  setTimeout(() => { if (document.body) carryShow(); else addEventListener("DOMContentLoaded", carryShow); }, 0);
 }
 `
   : `
@@ -163,21 +159,21 @@ export default function Component() {
   const [copied, setCopied] = useState(false);
   const report = carryReport();
   const text = report.join("\\n");
-  const ok = report[0].indexOf("PASS") === 0;
+  const ok = report[0].indexOf("Carry check PASS") === 0;
   return h("div", { style: { position: "fixed", inset: 0, overflowY: "auto", background: "#fff", color: "#111",
       font: "15px/1.45 system-ui, sans-serif", padding: "20px" } },
     h("h1", { style: { fontSize: "20px", margin: "0 0 12px", color: ok ? "#14702c" : "#a3120b" } }, ok ? "Code carried exactly" : "Carry check"),
     report.map((l, i) => h("p", { key: i, style: { margin: "0 0 10px", fontFamily: "ui-monospace, monospace", fontSize: "13px", wordBreak: "break-word" } }, l)),
     h("button", { style: { minHeight: "44px", padding: "0 16px", fontSize: "16px" },
       onClick: () => { navigator.clipboard.writeText(text).then(() => setCopied(true), () => setCopied(false)); } },
-      copied ? "Copied" : "Copy report"));
+      copied ? "Copied: paste it into Pocket" : "Copy report"));
 }
 `;
 
 const carrier = checker + ui + "\n" + OPENER + "\n" + text + "`;\n";
 
 const unwrap = EMBED
-  ? `${name} is now carried as checked text in the gizmo's code. First, turn it back into code. Delete every line from this one:
+  ? `First, turn the carried ${name} back into code. Delete every line from this one:
 ~~~~
 ${FIRST}
 ~~~~
@@ -189,9 +185,9 @@ and the line right after the carried text:
 ~~~~
 \`;
 ~~~~
-Change nothing else in those lines: what's left there is ${name}, exactly as it should be.
+That also removes the check popup. Change nothing else in those lines: what's left there is ${name}, exactly as it should be.
 `
-  : `The gizmo's code is now a carrier holding ${name} as checked text. First, turn it back into code. Delete every line from the top of the file down to and including this one:
+  : `First, turn the carrier back into code. Delete every line from the top of the file down to and including this one:
 ~~~~
 ${OPENER}
 ~~~~
@@ -199,7 +195,7 @@ and the last line of the file:
 ~~~~
 \`;
 ~~~~
-Change nothing else. What's left is ${name}, exactly as it should be.
+That also removes the check screen. Change nothing else. What's left is ${name}, exactly as it should be.
 `;
 
 mkdirSync(out, { recursive: true });
