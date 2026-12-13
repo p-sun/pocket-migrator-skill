@@ -93,10 +93,9 @@ Make here every change that still runs locally, so you can test it. Leave to the
 - **Warnings.** Anything that fails or falls back at run time goes into one exported list.
 - **Tweaks (optional):** only for values a user would genuinely want to change, with defaults equal to the original.
 - **Nothing else changes.** The logic stays as it is unless Pocket forces a change, and the file holds the app and its adapter only: no test harness, report UI or markers.
-- **No backticks and no `${`:** the carrier holds the code in ``String.raw`…` ``. Rewrite template literals with `+`.
 - **Verify the file you'll hand over,** at Pocket's versions and viewport (440×629): the integrity values, a clean console, an empty warnings list, mount → unmount → mount, and every fixed control's position against the original page.
 
-**The carrier.** `node scripts/carry.mjs <app.ts> <migration folder>/carry` writes `carry.ts`, however big the file, and `carry-unwrap.md`. When the gizmo starts, the carrier checks itself and shows a report with one **Copy report** button: PASS, or each section to copy again from the file, named by its first and last lines.
+**The carrier.** `node scripts/carry.mjs <app.ts> <migration folder>/carry` writes `carry.ts`, however big the file, and `carry-unwrap.md`. Backticks and `${` travel as placeholders, which the unwrap text has Pocket replace back. When the gizmo starts, the carrier checks itself and shows a report with one **Copy report** button: PASS, or each section to copy again from the file, named by its first and last lines.
 
 **The prompt** is one file, sent with the carrier and the pictures. It has two phases:
 - **First:** make the gizmo's code exactly the carrier pasted after the prompt, without changing or using the carried code; it holds the app as text so the copy can be checked. Then ask the user to open the gizmo, tap **Copy report**, and paste it back. A report that names sections means: copy those again from the file, and ask again. Don't tell Pocket how to copy.

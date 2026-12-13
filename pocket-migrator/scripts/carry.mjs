@@ -8,6 +8,9 @@
 // given. After PASS, deleting the carrier's own lines (its check included) turns the text back into
 // ordinary code.
 //
+// Inside String.raw`...`, only a backtick or "${" would change the text, so the carried text holds
+// them as @@BACKTICK@@ and @@DOLLAR_BRACE@@, and the unwrap text has Pocket replace them back.
+//
 //   node carry.mjs <app.ts> <outDir> [--embed]
 //
 // Writes:
@@ -35,18 +38,18 @@ function fnv(s) {
   return ("0000000" + h.toString(16)).slice(-8);
 }
 
-let text = readFileSync(file, "utf8").replace(/\r\n?/g, "\n");
-if (!text.endsWith("\n")) text += "\n";
-const lines = text.slice(0, -1).split("\n");
-
-// Inside String.raw`...`, only a backtick or "${" changes the text. Reject them.
-const bad = [];
-lines.forEach((l, i) => { if (l.includes("`") || l.includes("${")) bad.push(i + 1); });
-if (bad.length) {
-  console.error(`${file}: a backtick or "\${" on line(s) ${bad.slice(0, 20).join(", ")}${bad.length > 20 ? " …" : ""}.`);
-  console.error("Rewrite those template literals with string concatenation, then run again.");
+const BT = "@@BACKTICK@@", DB = "@@DOLLAR_BRACE@@";
+let source = readFileSync(file, "utf8").replace(/\r\n?/g, "\n");
+if (!source.endsWith("\n")) source += "\n";
+if (source.includes(BT) || source.includes(DB)) {
+  console.error(`${file} already contains ${BT} or ${DB}, which the carrier uses for backticks and "\${".`);
   process.exit(1);
 }
+const nDB = source.split("${").length - 1;
+const text = source.split("${").join(DB);           // first, so "${" can't be split by the next step
+const nBT = text.split("`").length - 1;
+const carried = text.split("`").join(BT);
+const lines = carried.slice(0, -1).split("\n");
 
 // Each block: a hash of its first three lines (to find where it starts in an imperfect copy) and
 // a hash of the whole block.
@@ -67,7 +70,7 @@ const checker = `${FIRST}
 ${EMBED ? "" : 'import { createElement as h, useState } from "react";\n'}
 const CARRY_NAME = ${JSON.stringify(name)};
 const CARRY_LINES = ${lines.length};
-const CARRY_TOTAL = ${JSON.stringify(fnv(text))};
+const CARRY_TOTAL = ${JSON.stringify(fnv(carried))};
 const CARRY_BLOCK = ${BLOCK};
 // Per block of CARRY_BLOCK lines: "<hash of its first 3 lines>:<hash of the block>"
 const CARRY_BLOCKS: string[] = [
@@ -170,8 +173,11 @@ export default function Component() {
 }
 `;
 
-const carrier = checker + ui + "\n" + OPENER + "\n" + text + "`;\n";
+const carrier = checker + ui + "\n" + OPENER + "\n" + carried + "`;\n";
 
+const restore = nBT + nDB === 0 ? "" : `
+
+Then, in that code only, replace every ${BT} with a backtick (\`)${nBT ? ` (${nBT} of them)` : ""} and every ${DB} with \${${nDB ? ` (${nDB} of them)` : ""}. None should be left.`;
 const unwrap = EMBED
   ? `First, turn the carried ${name} back into code. Delete every line from this one:
 ~~~~
@@ -185,7 +191,8 @@ and the line right after the carried text:
 ~~~~
 \`;
 ~~~~
-That also removes the check popup. Change nothing else in those lines: what's left there is ${name}, exactly as it should be.
+That also removes the check popup.${restore}
+Change nothing else in those lines: what's left there is ${name}, exactly as it should be.
 `
   : `First, turn the carrier back into code. Delete every line from the top of the file down to and including this one:
 ~~~~
@@ -195,7 +202,8 @@ and the last line of the file:
 ~~~~
 \`;
 ~~~~
-That also removes the check screen. Change nothing else. What's left is ${name}, exactly as it should be.
+That also removes the check screen.${restore}
+Change nothing else. What's left is ${name}, exactly as it should be.
 `;
 
 mkdirSync(out, { recursive: true });
