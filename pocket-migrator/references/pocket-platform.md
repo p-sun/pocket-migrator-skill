@@ -100,7 +100,7 @@ Also:
 ### Storage, sound and other APIs
 
 - **Storage:** localStorage, about 5 MB.
-- **Sound synthesis:** Web Audio and Tone.js. Audio files play through `gizmoRuntime` (§2).
+- **Sound synthesis:** Web Audio and Tone.js (15.1.22 at the last migration). Audio files play through `gizmoRuntime` (§2).
 - **Also available:** the Page Visibility API (to pause work while hidden) and `crypto.getRandomValues`.
 
 ### Blocked

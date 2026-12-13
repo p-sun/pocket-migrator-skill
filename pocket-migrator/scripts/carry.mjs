@@ -6,7 +6,7 @@
 // a checker gizmo (the "carrier"), checked line block by line block on screen, repaired where the
 // check names a block, and only then turned back into code by deleting the carrier's own lines.
 //
-//   node carry.mjs pack   <app.ts> <outDir> [--part-chars=90000] [--chunk-lines=100] [--embed=<id>]
+//   node carry.mjs pack   <app.ts> <outDir> [--part-chars=128000] [--chunk-lines=100] [--embed=<id>]
 //                         [--about="the new piano sound engine"] [--place="right after the current piano engine code"]
 //   node carry.mjs repair <app.ts> <chunk> [<chunk> ...]   (same --part-chars / --chunk-lines / --embed)
 //
@@ -33,7 +33,7 @@ const opt = (name, def) => {
 };
 const pos = args.filter((x) => !x.startsWith("--"));
 const [cmd, file] = pos;
-const PART_CHARS = opt("part-chars", 90000);
+const PART_CHARS = opt("part-chars", 128000); // per message
 const CHUNK_LINES = opt("chunk-lines", 100);
 const EMBED = (args.find((x) => x.startsWith("--embed=")) || "").slice(8);
 if (EMBED && !/^[a-z][a-z0-9]*$/.test(EMBED)) { console.error("--embed needs a lowercase id like piano"); process.exit(2); }
@@ -77,19 +77,25 @@ for (let i = 0; i < lines.length; i += CHUNK_LINES) {
   chunks.push({ from: i + 1, to: i + ls.length, start: fnv(lines.slice(i, i + 3).join("\n")), hash: fnv(ls.join("\n")) });
 }
 
-// Parts made of whole chunks (so a repair never crosses a part's own lines), each at most
-// PART_CHARS characters where possible.
-const parts = [];
-let cur = [], size = 0;
-for (const c of chunks) {
-  const ls = lines.slice(c.from - 1, c.to), n = ls.join("\n").length + 1;
-  if (cur.length && size + n > PART_CHARS) { parts.push(cur); cur = []; size = 0; }
-  cur.push(...ls); size += n;
-}
-if (cur.length) parts.push(cur);
 
 const name = basename(file);
 const total = fnv(text);
+
+// Parts made of whole chunks, so a repair never crosses a part's own lines. Each message, the
+// carrier's header included in message 1, stays within PART_CHARS characters: about what Pocket
+// copies exactly in one pass (pocket-platform.md section 5).
+const parts = [];
+const headerBudget = carrierHeader().length + 100; // the part count's digits, opener and closer
+{
+  let cur = [], size = 0;
+  for (const c of chunks) {
+    const ls = lines.slice(c.from - 1, c.to), n = ls.join("\n").length + 1;
+    const budget = PART_CHARS - (parts.length === 0 ? headerBudget : 60);
+    if (cur.length && size + n > budget) { parts.push(cur); cur = []; size = 0; }
+    cur.push(...ls); size += n;
+  }
+  if (cur.length) parts.push(cur);
+}
 
 // Carrier layout (file line numbers are needed for repairs).
 function carrierHeader() {
@@ -185,8 +191,37 @@ export default function Component() {
 }
 `;
   if (EMBED) {
-    // No Component, and names that can't clash with the host file's.
-    body = body.slice(0, body.indexOf("export default function Component"));
+    // No Component, and names that can't clash with the host file's. Instead, a small button the
+    // carrier adds to the page itself, so Pocket builds no UI for it, and unwrapping removes it.
+    body = body.slice(0, body.indexOf("export default function Component")) + `// A temporary "Carry check" button, outside the gizmo's own UI.
+if (typeof document !== "undefined") {
+  const carryShow = () => {
+    const box = document.createElement("div");
+    box.style.cssText = "position:fixed;inset:0;z-index:2147483647;overflow:auto;background:#fff;color:#111;padding:20px;font:15px/1.45 system-ui,sans-serif";
+    const text = carryReport().join("\\n");
+    const pre = document.createElement("pre");
+    pre.style.cssText = "white-space:pre-wrap;word-break:break-word;font:13px/1.45 ui-monospace,monospace;margin:0 0 16px";
+    pre.textContent = text;
+    const copy = document.createElement("button"), close = document.createElement("button");
+    copy.textContent = "Copy report";
+    close.textContent = "Close";
+    for (const b of [copy, close]) b.style.cssText = "min-height:44px;padding:0 16px;margin-right:8px;font-size:16px";
+    copy.onclick = () => { navigator.clipboard.writeText(text).then(() => { copy.textContent = "Copied"; }, () => { copy.textContent = "Copy failed"; }); };
+    close.onclick = () => box.remove();
+    box.append(pre, copy, close);
+    document.body.appendChild(box);
+  };
+  const carryAdd = () => {
+    const b = document.createElement("button");
+    b.textContent = "Carry check";
+    b.style.cssText = "position:fixed;left:12px;bottom:12px;z-index:2147483646;min-height:44px;padding:0 14px;font:15px system-ui,sans-serif;border:1px solid #888;border-radius:10px;background:#fff;color:#111";
+    b.onclick = carryShow;
+    document.body.appendChild(b);
+  };
+  if (document.body) carryAdd(); else addEventListener("DOMContentLoaded", carryAdd);
+}
+
+`;
     body = body.replace(/\bCARRY_/g, "CARRY_" + EMBED.toUpperCase() + "_").replace(/\bCARRIED\b/g, CARRIED)
       .replace(/\bcarryHash\b/g, "carryHash_" + EMBED).replace(/\bcarryReport\b/g, REPORT_FN);
   }
@@ -220,7 +255,7 @@ if (cmd === "pack") {
   writeFileSync(join(out, "carry-prompt-1.md"), EMBED
     ? `Please add the text pasted after this message to the gizmo's code, ${PLACE}, at the top level of the file (not inside a function or component), exactly as it is. It's ${ABOUT ? ABOUT + ", " : ""}${name} (${lines.length} lines${partNote}), carried as text so the copy can be checked before the code is used. Its odd-looking parts are on purpose, and nothing uses it yet.
 
-Then add a "Carry check" button to the debug panel (or, if there is none, a small button in a corner). It shows the lines that \`${REPORT_FN}()\` returns, one per line, with a Copy button. Change nothing else: the gizmo should work exactly as before.
+It adds its own temporary "Carry check" button in the bottom-left corner. Change nothing else: the gizmo should work exactly as before.
 `
     : `Please make the gizmo's code exactly the file pasted after this message, with nothing added or changed. It's a checker: it carries the code of ${ABOUT ? ABOUT + ", " : ""}${name}, as text (${lines.length} lines${partNote}) and shows on screen whether every line arrived exactly. Its odd-looking parts are on purpose.
 `);
@@ -247,7 +282,6 @@ ${betweenText}- the line that closes the last part:
 ~~~~
 \`;
 ~~~~
-- the "Carry check" button.
 
 Change nothing else in those lines: what's left there is ${name}, exactly as it should be.
 `

@@ -105,7 +105,7 @@ Make here every change that still runs locally, so you can test it. Leave to the
 
 The same steps, for one TypeScript module going into a gizmo that keeps the rest of its code:
 - **S1.** Ask Pocket, through the user, how the gizmo uses the code being replaced or extended: what it calls, passes in and expects back. That interface is the contract; everything behind it is yours to change. Test the module locally against a stand-in for the gizmo's side, and give it an exported `selfTest()` that returns the integrity values.
-- **S4.** Pack with `--embed=<id> --about="<what it is>" --place="<where it belongs>"`, such as "right after the current sound engine code". Message 1 adds the carrier there, plus a "Carry check" debug button; the gizmo keeps working, because nothing uses the text yet. After PASS, message 2 is `carry-unwrap.md` followed by a short prompt: what the module replaces, what to remove, how to wire it in, "keep the unwrapped code exactly as it is", and a self-test button with its expected values.
+- **S4.** Pack with `--embed=<id> --about="<what it is>" --place="<where it belongs>"`, such as "right after the current sound engine code". Message 1 adds the carrier there; the carrier adds its own "Carry check" button, and the gizmo keeps working, because nothing uses the text yet. After PASS, message 2 is `carry-unwrap.md` followed by a short prompt: what the module replaces, what to remove, how to wire it in, "keep the unwrapped code exactly as it is", and a self-test button with its expected values.
 
 ## Handover
 
