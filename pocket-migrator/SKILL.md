@@ -7,7 +7,7 @@ description: Migrate a local web app (HTML/JS/TS page, canvas or three.js/WebGL 
 
 **The goal:** the app runs as a Pocket gizmo and behaves exactly like the original, or new code (a module, an engine) works inside an existing gizmo exactly as it did when you tested it (see "Adding code to an existing gizmo"). A Pocket agent builds it, from code you prepared and tested locally.
 
-**Exact code, carried in as text.** Pasted code gets retyped with small errors, but an edit leaves the rest of the gizmo's file exactly as it was (`pocket-platform.md` §5). So the code goes in as text inside a checker, the *carrier*, which checks itself when the gizmo starts. The user pastes its report back into Pocket, which copies any sections it names again from the file. On PASS, Pocket deletes the carrier's own lines, leaving ordinary TypeScript that the gizmo owns and can refactor, and builds the rest. Never hide code in base64 or images.
+**Exact code, carried in as text.** Pasted code gets retyped with small errors, but an edit leaves the rest of the gizmo's file exactly as it was (`pocket-platform.md` §5). So the code goes in as text inside a checker, the *carrier*, which checks itself when the gizmo starts. The user pastes its report back into Pocket, which copies any sections it names again from the file. On PASS, Pocket deletes the carrier's own lines, leaving ordinary TypeScript, and builds the rest. From then on the standard is identical behaviour, not identical bytes: the gizmo owns the code and may refactor it, and the integrity values show it still behaves like the original. Never hide code in base64 or images.
 
 ## Working with the user and Pocket
 
@@ -99,7 +99,7 @@ Make here every change that still runs locally, so you can test it. Leave to the
 
 **The prompt** is one file, sent with the carrier and the pictures. It has two phases:
 - **First:** make the gizmo's code exactly the carrier pasted after the prompt, without changing or using the carried code; it holds the app as text so the copy can be checked. Then ask the user to open the gizmo, tap **Copy report**, and paste it back. A report that names sections means: copy those again from the file, and ask again. Don't tell Pocket how to copy.
-- **On a PASS report:** the text of `carry-unwrap.md`, then the migration, short and plain, like a person asking for one: the goal, what the file already provides, what the Component still needs (the `mount` call, the asset ids, a failure button for the warnings list, any tweaks or `gizmoRuntime` replacements), "keep the code as it is, including odd-looking lines, and report every change", and where on screen to read the integrity values. Write this phase in the shape and at the length of `references/example-migrator-prompt.md`: longer, more prescriptive prompts failed.
+- **On a PASS report:** the text of `carry-unwrap.md`, then the migration, short and plain, like a person asking for one: the goal, what the file already provides, what the Component still needs (the `mount` call, the asset ids, a failure button for the warnings list, any tweaks or `gizmoRuntime` replacements), "for this migration, change only what it needs, including leaving odd-looking lines alone, and report every change", that afterwards the code is Pocket's to maintain and refactor, and where on screen to read the integrity values. Write this phase in the shape and at the length of `references/example-migrator-prompt.md`: longer, more prescriptive prompts failed.
 
 ## Step S5. Triage
 
@@ -110,7 +110,7 @@ Make here every change that still runs locally, so you can test it. Leave to the
 
 The same steps, for one TypeScript module going into a gizmo that keeps the rest of its code:
 - **S1.** Ask Pocket, through the user, how the gizmo uses the code being replaced or extended: what it calls, passes in and expects back. That interface is the contract; everything behind it is yours to change. Test the module locally against a stand-in for the gizmo's side, and give it an exported `selfTest()` that returns the integrity values.
-- **S4.** Run `carry.mjs` with `--embed`: its check shows as a popup when the gizmo starts. The prompt's first phase says what the code is, and to add the carrier exactly as it is at the top level of the file where it belongs (such as right after the current sound engine code); nothing uses it yet. Its PASS phase is the text of `carry-unwrap.md`, then what the module replaces, what to remove, how to wire it in, "keep the unwrapped code exactly as it is", and a self-test button with its expected values.
+- **S4.** Run `carry.mjs` with `--embed`: its check shows as a popup when the gizmo starts. The prompt's first phase says what the code is, and to add the carrier exactly as it is at the top level of the file where it belongs (such as right after the current sound engine code); nothing uses it yet. Its PASS phase is the text of `carry-unwrap.md`, then what the module replaces, what to remove, how to wire it in, "change only what wiring it in needs", that afterwards the code is Pocket's to maintain, any constraint a refactor must keep, and a self-test button with its expected values.
 
 ## Handover
 
