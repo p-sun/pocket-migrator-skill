@@ -19,3 +19,4 @@ Then ask Claude to migrate an app to Pocket.
 - `pocket-migrator/SKILL.md`: the process, in five steps (S1–S5)
 - `pocket-migrator/references/pocket-platform.md`: what Pocket supports and blocks
 - `pocket-migrator/references/example-migrator-prompt.md`: a migrator prompt that worked
+- `pocket-migrator/scripts/carry.mjs`: carries the code into a gizmo exactly, as text it checks on screen, then turns it back into code (needs Node 18 or later)
