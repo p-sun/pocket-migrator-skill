@@ -1,11 +1,11 @@
 ---
 name: pocket-migrator
-description: Migrate a local web app (HTML/JS/TS page, canvas or three.js/WebGL game, interactive tool) into a Meta Pocket gizmo with identical behaviour, by preparing the code locally and writing the prompts a Pocket agent builds it from. Use this whenever the user mentions Pocket, gizmos, or porting, moving or getting an app running in Pocket, or asks what Pocket supports or how to prompt a Pocket agent, even if they never say "migrate".
+description: Migrate a local web app (HTML/JS/TS page, canvas or three.js/WebGL game, interactive tool) into a Meta Pocket gizmo with identical behaviour, or add or replace code (a module, an engine) in an existing gizmo, by preparing the code locally, carrying it in exactly, and writing the prompts a Pocket agent builds from. Use this whenever the user mentions Pocket, gizmos, or porting, moving or getting an app running in Pocket, or asks what Pocket supports or how to prompt a Pocket agent, even if they never say "migrate".
 ---
 
 # Migrating a local app to a Pocket gizmo
 
-**The goal:** the app runs as a Pocket gizmo and behaves exactly like the original. A Pocket agent builds it, from code you prepared and tested locally.
+**The goal:** the app runs as a Pocket gizmo and behaves exactly like the original, or new code (a module, an engine) works inside an existing gizmo exactly as it did when you tested it. A Pocket agent builds it, from code you prepared and tested locally.
 
 **Exact code, carried in as text.** Pocket's code writer retypes pasted code, so a large paste never arrives byte for byte, and demanding a byte-exact copy of a whole large file makes it give up. But an edit leaves the rest of the gizmo's file exactly as it was. So the code goes in as text inside a small checker gizmo, the *carrier*, in parts small enough to copy in one pass. The carrier shows on screen which blocks of lines differ, those blocks are sent again, and once it says PASS, Pocket deletes the carrier's own lines, which turns the text back into code. The gizmo ends up owning the app as editable TypeScript, so never hide code in base64 or images. Prepare the code so it already handles Pocket's gotchas, carry it in, ask Pocket to adapt it with as few changes as it can, and judge the result by behaviour checks the user reads on screen.
 
@@ -46,6 +46,15 @@ sequenceDiagram
   end
   Note over Claude,Pocket: The user says it works
 ```
+
+## Adding code to an existing gizmo
+
+Same steps, smaller scope: the new code is one TypeScript module, and the gizmo keeps the rest of its code.
+
+- **S1.** Ask Pocket, through the user, how the gizmo uses the code being replaced or extended: the functions and types it calls, what it passes in, and what it expects back. That interface is the contract; anything behind it is yours to change. Build and test the module locally against a small stand-in for the gizmo's side. Give the module an exported `selfTest()` that returns exact values (numbers that only come out right if it behaves as tested) and, for tables of numbers, a hash of their values, so a mistyped number is named too.
+- **S2–S3** as usual, only for what `pocket-platform.md` doesn't cover.
+- **S4.** Pack with `--embed=<id>`, plus `--about="<what it is>"` and `--place="<where it belongs>"`, such as "right after the current sound engine code". Message 1 adds the carrier at that spot and a "Carry check" debug button. The gizmo keeps working while the text is checked, because nothing uses it yet. After PASS, message 2 is `carry-unwrap.md`, followed by a short prompt in the same message: what the module replaces, what to remove, how to wire it in, "keep the unwrapped code exactly as it is", and the self-test button with its expected values.
+- **S5** as usual.
 
 ## Step S1. A local app, in a single TypeScript file
 
@@ -94,12 +103,12 @@ Make here every change that still runs locally, so you can test it. Leave to the
 - **No backticks and no `${`.** The carrier holds the code inside ``String.raw`…` ``, which keeps everything else exactly, backslashes included. Rewrite template literals with `+`.
 - **Verify the file you'll hand over,** at Pocket's versions and viewport (440×629): the integrity values, a clean console, an empty warnings list, mount → unmount → mount, and every fixed control's position against the original page.
 
-**Carry it in.** Run `node scripts/carry.mjs pack <app.ts> <migration folder>/carry`. It refuses a file with backticks or `${` and names their lines. It writes one message per part, `carry-prompt-<k>.md` with `carry-<k>.ts`, in parts of at most about 90 K characters, so each is copied in one pass. Message 1 makes a new gizmo whose code is the carrier, and each later message adds a part at the end. The carrier screen says:
+**Carry it in.** Run `node scripts/carry.mjs pack <app.ts> <migration folder>/carry`. It refuses a file with backticks or `${` and names their lines. It writes one message per part, `carry-prompt-<k>.md` with `carry-<k>.ts`, in parts of at most about 90 K characters, so each is copied in one pass. Message 1 makes a new gizmo whose code is the carrier, and each later message adds a part right after the previous one. The carrier screen says:
 - **PASS:** every line arrived exactly.
 - **NOT DONE:** it's waiting for the parts it names, or a part lost its end.
 - **FAIL:** it names each block of 100 lines that differs, even after a line was dropped or added above it. Run `node scripts/carry.mjs repair <app.ts> <block numbers>`, and hand over its output as the next message. It gives each block's exact lines and the lines around it.
 
-To add code to an existing gizmo instead, pack with `--embed=<id>`: the carrier is appended to the end of the gizmo's file, the gizmo keeps working, and message 1 asks Pocket for a "Carry check" debug button that shows the result.
+For an existing gizmo, pack with `--embed=<id>` instead (see "Adding code to an existing gizmo").
 
 If Pocket stubs or cuts off a part, pack again with a smaller `--part-chars`. Use the same `--part-chars` and `--embed` for `repair`.
 
