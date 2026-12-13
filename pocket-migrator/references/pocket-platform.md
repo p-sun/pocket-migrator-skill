@@ -7,7 +7,7 @@ Facts about Pocket that you won't otherwise know, **pinned to Pocket v1.0**. Tre
 - **A React component, not a page.** A gizmo is a TypeScript module whose default export is `function Component()`, rendered in the Pocket app's mobile webview. It doesn't own `index.html`, and has no navigation or URL bar. Its markup is the JSX it returns.
 - **Mounted and unmounted as the user scrolls a feed**, possibly many times. Start-up code runs in a `useEffect`, and its cleanup must undo everything.
 - **One TypeScript source file.** Relative imports between files don't resolve.
-- **Code arrives by pasting it into chat,** and Pocket's code writer retypes it (§5), so a large file never arrives byte for byte. Ask Pocket to adapt the file, not copy it: a file of about 260 K characters migrates in one message that way, and fails when a byte-for-byte copy is demanded. An attached `.ts` reaches the agent as the same text as a paste. The chat box's limit is probably in tokens: 260 K characters of ordinary code paste fine, the same amount of number-heavy text doesn't.
+- **Code arrives by pasting it into chat,** and Pocket's code writer retypes it (§5), so a large file never arrives byte for byte. Ask Pocket to adapt the file, not copy it: a file of about 260 K characters migrates in one message that way, and fails when a byte-for-byte copy is demanded. To get a large file in exactly, carry it in parts as checked text (SKILL.md, S4). An attached `.ts` reaches the agent as the same text as a paste. The chat box's limit is probably in tokens: 260 K characters of ordinary code paste fine, the same amount of number-heavy text doesn't.
 - **Full screen, no scrolling:** `html,body{margin:0;overflow:hidden}` and `#app{position:fixed;inset:0}` (or the app's root).
 
 ## 2. gizmoRuntime API
@@ -118,5 +118,7 @@ Also:
 - **The code writer** (behind the lead's `write_code` tool) is another LLM. It gets the lead's length-capped brief, optionally some earlier messages verbatim, and the attachments' asset URLs, and returns one whole React/TS file. It can't build, test, run or hash anything. A failed `write_code` can't be retried in the same session.
 - **Neither can check fidelity:** no hashing, exact line counts, reliable diff or running the gizmo. Asked for one of these, the lead may claim it did. The user can't see or export a gizmo's code either, so behaviour on screen is the only check.
 - **Long prompts get paraphrased** through the capped brief: detailed instructions and pasted CSS or markup get lost or simplified, however the hand-over is described.
+- **An edit leaves the rest of the file exactly as it was.** Only the text an edit adds or changes is retyped (confirmed by the user).
+- **Carrying works.** A 64 K-character part (a sound engine, 1,210 lines) carried into an existing gizmo with `carry.mjs --embed`, checked, unwrapped and wired in (confirmed by the user).
 - **How much it copies exactly:** about 128 K characters in one pass; at about 260 K it gives up and stubs the Component. Text added in later passes is retyped with small errors (about 1 per 800 lines), and a pass can silently drop its end. Asked to repair without being told where, it fixes most errors but "corrects" odd-looking lines, so say exactly what's wrong.
 - **Its reply may not list its changes,** even when asked, so the integrity values are the real check.
